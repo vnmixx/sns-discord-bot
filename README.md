@@ -57,7 +57,7 @@ Bot Python tự động theo dõi bài đăng mới từ nhiều nền tảng m�
 ## Cài đặt
 
 ```bash
-git clone https://github.com/mixxpiu/sns-discord-bot.git
+git clone https://github.com/vnmixx/sns-discord-bot.git
 cd sns-discord-bot
 uv sync
 cp .env.example .env
