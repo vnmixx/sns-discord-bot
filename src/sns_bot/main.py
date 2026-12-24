@@ -498,6 +498,7 @@ def main(argv: list[str] | None = None) -> int:
         for s in (
             settings.fans_webhook_url,
             settings.youtube_webhook_url,
+            *settings.youtube_channel_webhook_map.values(),
             settings.x_webhook_url,
             settings.ig_webhook_url,
             settings.gemini_api_key,

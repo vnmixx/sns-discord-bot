@@ -96,7 +96,7 @@ def deliver_post_to_channel(
             )
             return ["dry-run"]
 
-        webhook_url = settings.webhook_url_for_source(post.source)
+        webhook_url = settings.webhook_url_for_source(post.source, author_code=post.author_code)
         components = build_source_link_components(post)
         sent_ids: list[str] = []
         for idx, chunk in enumerate(chunks):

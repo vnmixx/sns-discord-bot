@@ -102,3 +102,26 @@ def test_quiet_hours_kst() -> None:
 
     before_quiet, _ = _is_quiet_hours(settings, datetime(2026, 12, 14, 0, 59, tzinfo=kst))
     assert before_quiet is False
+
+
+def test_youtube_channel_webhook_override_and_fallback() -> None:
+    settings = Settings(
+        _env_file=None,
+        fans_target_channels="111",
+        youtube_webhook_url="https://discord.com/api/webhooks/default/tok",
+        youtube_channel_webhooks=(
+            "UCOq-tAyyiCnGBW__FKVxYyw=https://discord.com/api/webhooks/custom/tok2 , invalid"
+        ),
+    )
+    assert settings.youtube_channel_webhook_map == {
+        "UCOq-tAyyiCnGBW__FKVxYyw": "https://discord.com/api/webhooks/custom/tok2"
+    }
+    assert (
+        settings.webhook_url_for_source("youtube", author_code="UCOq-tAyyiCnGBW__FKVxYyw")
+        == "https://discord.com/api/webhooks/custom/tok2"
+    )
+    assert (
+        settings.webhook_url_for_source("youtube", author_code="UCnUAyD4t2LkvW68YrDh7fDg")
+        == "https://discord.com/api/webhooks/default/tok"
+    )
+    assert settings.webhook_url_for_source("youtube") == "https://discord.com/api/webhooks/default/tok"

@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     youtube_target_channels: str = ""
     youtube_webhook_url: str | None = None
     youtube_channel_ids: str = "UCnUAyD4t2LkvW68YrDh7fDg,UCcSs_ahfAdcXif9ytpARdfQ"
+    youtube_channel_webhooks: str = ""
     youtube_ping_role_id: str | None = None
     youtube_callback_url: str | None = None
     youtube_webhook_host: str = "0.0.0.0"
@@ -166,6 +167,22 @@ class Settings(BaseSettings):
 
     @computed_field
     @property
+    def youtube_channel_webhook_map(self) -> dict[str, str]:
+        """Map YouTube channel ID (e.g. 'UC...') to a custom Discord Webhook URL."""
+        mapping: dict[str, str] = {}
+        for item in self.youtube_channel_webhooks.split(","):
+            item = item.strip()
+            if not item or "=" not in item:
+                continue
+            channel_id, webhook_url = item.split("=", 1)
+            channel_id = channel_id.strip()
+            webhook_url = webhook_url.strip()
+            if channel_id and webhook_url:
+                mapping[channel_id] = webhook_url
+        return mapping
+
+    @computed_field
+    @property
     def x_target_channel_ids(self) -> list[str]:
         """Parsed, deduplicated list of Discord channel/thread IDs for X."""
         seen: set[str] = set()
@@ -218,8 +235,12 @@ class Settings(BaseSettings):
                 result.append(uname)
         return result
 
-    def webhook_url_for_source(self, source: str) -> str | None:
-        """Return configured Discord Webhook URL for a source, if any."""
+    def webhook_url_for_source(self, source: str, author_code: str | None = None) -> str | None:
+        """Return configured Discord Webhook URL for a source/author, if any."""
+        if source == "youtube" and author_code:
+            custom = self.youtube_channel_webhook_map.get(author_code.strip())
+            if custom:
+                return custom
         mapping = {
             "fans": self.fans_webhook_url,
             "youtube": self.youtube_webhook_url,

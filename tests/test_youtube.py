@@ -189,3 +189,64 @@ def test_youtube_upcoming_skips_then_sends_when_live_and_ignores_edits(tmp_path:
             assert watch_route.call_count == calls_before
     finally:
         db.close()
+
+
+@respx.mock
+def test_youtube_custom_channel_webhook_delivery(tmp_path: Path) -> None:
+    custom_wh = "https://discord.com/api/webhooks/custom_cbhb/tok_cbhb"
+    default_wh = "https://discord.com/api/webhooks/yt_wh/tok"
+    settings = Settings(
+        _env_file=None,
+        fans_target_channels="111",
+        youtube_target_channels="111",
+        youtube_webhook_url=default_wh,
+        youtube_channel_ids="UCnUAyD4t2LkvW68YrDh7fDg,UCOq-tAyyiCnGBW__FKVxYyw",
+        youtube_channel_webhooks=f"UCOq-tAyyiCnGBW__FKVxYyw={custom_wh}",
+        gemini_api_key=None,
+        db_path=tmp_path / "bot.db",
+        log_dir=tmp_path / "logs",
+    )
+    db = Database(settings.db_path)
+
+    respx.get("https://www.youtube.com/shorts/cbhb_vid").mock(
+        return_value=httpx.Response(
+            303, headers={"location": "https://www.youtube.com/watch?v=cbhb_vid"}
+        )
+    )
+    respx.get("https://www.youtube.com/watch?v=cbhb_vid").mock(
+        return_value=httpx.Response(
+            200,
+            text=_watch_html(
+                title="CBHB Video",
+                author="CBHB NMIXX",
+                channel_id="UCOq-tAyyiCnGBW__FKVxYyw",
+            ),
+        )
+    )
+    respx.head("https://i.ytimg.com/vi/cbhb_vid/hqdefault.jpg").mock(
+        return_value=httpx.Response(
+            200, headers={"content-length": "4", "content-type": "image/jpeg"}
+        )
+    )
+    respx.get("https://i.ytimg.com/vi/cbhb_vid/hqdefault.jpg").mock(
+        return_value=httpx.Response(200, content=b"JPEG", headers={"content-type": "image/jpeg"})
+    )
+
+    custom_route = respx.post(f"{custom_wh}?wait=true&with_components=true").mock(
+        return_value=httpx.Response(200, json={"id": "msg_custom"})
+    )
+    default_route = respx.post(f"{default_wh}?wait=true&with_components=true").mock(
+        return_value=httpx.Response(200, json={"id": "msg_default"})
+    )
+
+    try:
+        with httpx.Client() as http_client:
+            discord_client = DiscordClient(http_client)
+            status = process_youtube_video_event(
+                "cbhb_vid", settings, http_client, discord_client, db
+            )
+            assert status == "sent"
+            assert custom_route.call_count == 1
+            assert default_route.call_count == 0
+    finally:
+        db.close()
