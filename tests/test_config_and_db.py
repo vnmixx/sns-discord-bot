@@ -125,3 +125,16 @@ def test_youtube_channel_webhook_override_and_fallback() -> None:
         == "https://discord.com/api/webhooks/default/tok"
     )
     assert settings.webhook_url_for_source("youtube") == "https://discord.com/api/webhooks/default/tok"
+
+
+def test_youtube_no_translate_channels() -> None:
+    settings = Settings(
+        _env_file=None,
+        fans_target_channels="111",
+        gemini_api_key="gem_key",
+        youtube_no_translate_channels="UCOq-tAyyiCnGBW__FKVxYyw, UCxyz ",
+    )
+    assert settings.youtube_no_translate_channel_ids == {"UCOq-tAyyiCnGBW__FKVxYyw", "UCxyz"}
+    assert settings.should_translate("youtube", "UCOq-tAyyiCnGBW__FKVxYyw") is False
+    assert settings.should_translate("youtube", "UCnUAyD4t2LkvW68YrDh7fDg") is True
+    assert settings.should_translate("fans", "haewon") is True

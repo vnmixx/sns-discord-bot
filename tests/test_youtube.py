@@ -202,7 +202,8 @@ def test_youtube_custom_channel_webhook_delivery(tmp_path: Path) -> None:
         youtube_webhook_url=default_wh,
         youtube_channel_ids="UCnUAyD4t2LkvW68YrDh7fDg,UCOq-tAyyiCnGBW__FKVxYyw",
         youtube_channel_webhooks=f"UCOq-tAyyiCnGBW__FKVxYyw={custom_wh}",
-        gemini_api_key=None,
+        youtube_no_translate_channels="UCOq-tAyyiCnGBW__FKVxYyw",
+        gemini_api_key="gemini_key_should_not_be_called",
         db_path=tmp_path / "bot.db",
         log_dir=tmp_path / "logs",
     )

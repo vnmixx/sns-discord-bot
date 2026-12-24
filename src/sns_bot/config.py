@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     youtube_webhook_url: str | None = None
     youtube_channel_ids: str = "UCnUAyD4t2LkvW68YrDh7fDg,UCcSs_ahfAdcXif9ytpARdfQ"
     youtube_channel_webhooks: str = ""
+    youtube_no_translate_channels: str = ""
     youtube_ping_role_id: str | None = None
     youtube_callback_url: str | None = None
     youtube_webhook_host: str = "0.0.0.0"
@@ -183,6 +184,16 @@ class Settings(BaseSettings):
 
     @computed_field
     @property
+    def youtube_no_translate_channel_ids(self) -> set[str]:
+        """Set of YouTube channel IDs that bypass AI translation."""
+        return {
+            item.strip()
+            for item in self.youtube_no_translate_channels.split(",")
+            if item.strip()
+        }
+
+    @computed_field
+    @property
     def x_target_channel_ids(self) -> list[str]:
         """Parsed, deduplicated list of Discord channel/thread IDs for X."""
         seen: set[str] = set()
@@ -249,3 +260,12 @@ class Settings(BaseSettings):
         }
         raw = mapping.get(source)
         return raw.strip() if raw and raw.strip() else None
+
+    def should_translate(self, source: str, author_code: str | None = None) -> bool:
+        """Return whether AI translation should run for the given source/author."""
+        if not self.gemini_api_key:
+            return False
+        if source == "youtube" and author_code:
+            if author_code.strip() in self.youtube_no_translate_channel_ids:
+                return False
+        return True

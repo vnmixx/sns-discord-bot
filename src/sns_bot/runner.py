@@ -68,12 +68,16 @@ def deliver_post_to_channel(
     ping_role_id = _resolve_ping_role_id(post, settings)
     with tempfile.TemporaryDirectory(prefix="sns_bot_") as tmp:
         prepared = prepare_media_for_post(post, Path(tmp), http_client, settings)
-        translated = translate_text(
-            post.text,
-            settings.gemini_api_key,
-            settings.gemini_model,
-            settings.translate_target_lang,
-            http_client,
+        translated = (
+            translate_text(
+                post.text,
+                settings.gemini_api_key,
+                settings.gemini_model,
+                settings.translate_target_lang,
+                http_client,
+            )
+            if settings.should_translate(post.source, author_code=post.author_code)
+            else None
         )
         chunks = format_post_chunks(
             post,
