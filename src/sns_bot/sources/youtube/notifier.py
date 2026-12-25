@@ -72,6 +72,21 @@ def process_youtube_video_event(
         if not dry_run:
             db.remove_youtube_upcoming(video_id)
 
+        if (
+            info.kind == YouTubeVideoKind.SHORTS
+            and info.channel_id.strip() in settings.youtube_no_shorts_channel_ids
+        ):
+            if not dry_run:
+                for cid in pending_targets:
+                    db.mark_posted(SOURCE_NAME, video_id, cid, info.published_at, None)
+            logger.info(
+                "Skipped YouTube Short %s (%s) for channel %s",
+                video_id,
+                info.title,
+                info.channel_id,
+            )
+            return "shorts_skipped"
+
         post = to_post(info)
         sent_any = False
 

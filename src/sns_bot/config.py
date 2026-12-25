@@ -7,6 +7,11 @@ from pydantic import Field, computed_field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def _parse_csv_set(raw: str) -> set[str]:
+    """Parse a comma-separated string into a stripped, non-empty set."""
+    return {item.strip() for item in raw.split(",") if item.strip()}
+
+
 def parse_discord_channel_id(raw: str) -> str:
     """Extract a Discord channel or thread ID from a URL or raw numeric string."""
     value = raw.strip()
@@ -51,6 +56,7 @@ class Settings(BaseSettings):
     youtube_channel_ids: str = "UCnUAyD4t2LkvW68YrDh7fDg,UCcSs_ahfAdcXif9ytpARdfQ"
     youtube_channel_webhooks: str = ""
     youtube_no_translate_channels: str = ""
+    youtube_no_shorts_channels: str = ""
     youtube_ping_role_id: str | None = None
     youtube_callback_url: str | None = None
     youtube_webhook_host: str = "0.0.0.0"
@@ -186,11 +192,13 @@ class Settings(BaseSettings):
     @property
     def youtube_no_translate_channel_ids(self) -> set[str]:
         """Set of YouTube channel IDs that bypass AI translation."""
-        return {
-            item.strip()
-            for item in self.youtube_no_translate_channels.split(",")
-            if item.strip()
-        }
+        return _parse_csv_set(self.youtube_no_translate_channels)
+
+    @computed_field
+    @property
+    def youtube_no_shorts_channel_ids(self) -> set[str]:
+        """Set of YouTube channel IDs whose Shorts are ignored."""
+        return _parse_csv_set(self.youtube_no_shorts_channels)
 
     @computed_field
     @property

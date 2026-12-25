@@ -251,3 +251,87 @@ def test_youtube_custom_channel_webhook_delivery(tmp_path: Path) -> None:
             assert default_route.call_count == 0
     finally:
         db.close()
+
+
+@respx.mock
+def test_youtube_no_shorts_skips_configured_channel_only(tmp_path: Path) -> None:
+    custom_wh = "https://discord.com/api/webhooks/custom_cbhb/tok_cbhb"
+    default_wh = "https://discord.com/api/webhooks/yt_wh/tok"
+    settings = Settings(
+        _env_file=None,
+        fans_target_channels="111",
+        youtube_target_channels="111",
+        youtube_webhook_url=default_wh,
+        youtube_channel_ids="UCnUAyD4t2LkvW68YrDh7fDg,UCOq-tAyyiCnGBW__FKVxYyw",
+        youtube_channel_webhooks=f"UCOq-tAyyiCnGBW__FKVxYyw={custom_wh}",
+        youtube_no_shorts_channels="UCOq-tAyyiCnGBW__FKVxYyw",
+        gemini_api_key=None,
+        db_path=tmp_path / "bot.db",
+        log_dir=tmp_path / "logs",
+    )
+    db = Database(settings.db_path)
+
+    respx.get("https://www.youtube.com/shorts/cbhb_short").mock(return_value=httpx.Response(200))
+    watch_cbhb = respx.get("https://www.youtube.com/watch?v=cbhb_short").mock(
+        return_value=httpx.Response(
+            200,
+            text=_watch_html(
+                title="CBHB Short",
+                author="CBHB NMIXX",
+                channel_id="UCOq-tAyyiCnGBW__FKVxYyw",
+            ),
+        )
+    )
+
+    respx.get("https://www.youtube.com/shorts/nmixx_short").mock(return_value=httpx.Response(200))
+    respx.get("https://www.youtube.com/watch?v=nmixx_short").mock(
+        return_value=httpx.Response(
+            200,
+            text=_watch_html(
+                title="NMIXX Short",
+                author="NMIXX",
+                channel_id="UCnUAyD4t2LkvW68YrDh7fDg",
+            ),
+        )
+    )
+    respx.head("https://i.ytimg.com/vi/nmixx_short/hqdefault.jpg").mock(
+        return_value=httpx.Response(
+            200, headers={"content-length": "4", "content-type": "image/jpeg"}
+        )
+    )
+    respx.get("https://i.ytimg.com/vi/nmixx_short/hqdefault.jpg").mock(
+        return_value=httpx.Response(200, content=b"JPEG", headers={"content-type": "image/jpeg"})
+    )
+
+    custom_route = respx.post(f"{custom_wh}?wait=true&with_components=true").mock(
+        return_value=httpx.Response(200, json={"id": "msg_custom"})
+    )
+    default_route = respx.post(f"{default_wh}?wait=true&with_components=true").mock(
+        return_value=httpx.Response(200, json={"id": "msg_default"})
+    )
+
+    try:
+        with httpx.Client() as http_client:
+            discord_client = DiscordClient(http_client)
+            status1 = process_youtube_video_event(
+                "cbhb_short", settings, http_client, discord_client, db
+            )
+            assert status1 == "shorts_skipped"
+            assert custom_route.call_count == 0
+
+            # Subsequent edit event on the skipped Short is ignored without re-fetching YouTube
+            calls_before = watch_cbhb.call_count
+            status1_edit = process_youtube_video_event(
+                "cbhb_short", settings, http_client, discord_client, db
+            )
+            assert status1_edit == "already_posted"
+            assert watch_cbhb.call_count == calls_before
+
+            # Shorts from other channels are still delivered normally
+            status2 = process_youtube_video_event(
+                "nmixx_short", settings, http_client, discord_client, db
+            )
+            assert status2 == "sent"
+            assert default_route.call_count == 1
+    finally:
+        db.close()

@@ -138,3 +138,12 @@ def test_youtube_no_translate_channels() -> None:
     assert settings.should_translate("youtube", "UCOq-tAyyiCnGBW__FKVxYyw") is False
     assert settings.should_translate("youtube", "UCnUAyD4t2LkvW68YrDh7fDg") is True
     assert settings.should_translate("fans", "haewon") is True
+
+
+def test_youtube_no_shorts_channels() -> None:
+    settings = Settings(
+        _env_file=None,
+        fans_target_channels="111",
+        youtube_no_shorts_channels="UCOq-tAyyiCnGBW__FKVxYyw, ",
+    )
+    assert settings.youtube_no_shorts_channel_ids == {"UCOq-tAyyiCnGBW__FKVxYyw"}
